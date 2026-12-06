@@ -96,7 +96,14 @@
       mkdir $out
       ssh-keygen -N "" -t ed25519 -f $out/client
     '';
-    bootloader = {config, ...}: {
+    # Scripted stage 1 was removed in NixOS 26.11; its options now assert when defined.
+    hasScriptedStage1 = options: options.boot.initrd.systemd ? enable.default;
+    bootloader = {
+      config,
+      options,
+      lib,
+      ...
+    }: {
       virtualisation.useBootLoader = true;
       virtualisation.useEFIBoot = true;
       virtualisation.cores = 4;
@@ -109,7 +116,7 @@
       ];
       boot.initrd.network = {
         enable = true;
-        udhcpc.enable = false;
+        udhcpc.enable = lib.mkIf (hasScriptedStage1 options) false;
       };
       boot.initrd.secrets = {
         "/etc/hosts" = "${config.environment.etc.hosts.source}";
@@ -206,6 +213,7 @@
             alice = {
               lib,
               config,
+              options,
               ...
             }: let
               fakeShell = pkgs.writeShellApplication {
@@ -219,7 +227,7 @@
               ];
               testing.initrdBackdoor = true;
               boot.initrd.systemd = {
-                enable = true;
+                enable = lib.mkIf (hasScriptedStage1 options) true;
                 initrdBin = [fakeShell];
               };
               boot.initrd.network.hoopsnake = {
