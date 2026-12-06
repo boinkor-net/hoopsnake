@@ -35,12 +35,18 @@
         pkgs,
         lib,
         ...
-      }: {
+      }: let
+        # Build with the Go minor that go.mod (and therefore tailscale.com) targets,
+        # even when consumers override nixpkgs via `follows`.
+        goDirective = lib.findFirst (lib.hasPrefix "go ") (throw "hoopsnake: go.mod has no go directive") (lib.splitString "\n" (builtins.readFile ./go.mod));
+        goMinor = lib.replaceStrings ["."] [""] (lib.versions.majorMinor (lib.removePrefix "go " goDirective));
+        buildGoModule = pkgs."buildGo${goMinor}Module" or (throw "hoopsnake needs buildGo${goMinor}Module (from go.mod); bump tailscale.com so go.mod targets a Go version this nixpkgs provides");
+      in {
         formatter = pkgs.alejandra;
 
         packages = {
           default = config.packages.hoopsnake;
-          hoopsnake = pkgs.buildGoModule {
+          hoopsnake = buildGoModule {
             pname = "hoopsnake";
             version = "0.0.0";
             vendorHash = builtins.readFile ./default.sri;
